@@ -37,26 +37,52 @@ def solve(s, h, N):
     # one store, and one more to put the tile back.
     path = []
 
-    def dfs(b, kids, r, h):
-        # r: moves left within the bound; a child is kept when its estimate < r
+    def tight(b, kids, h):
+        # h equals the moves left, so only a move that lowers it can stay
+        # within the bound; the goal is reached only on such a path
         for nb, d, nk in kids:
             t = s[nb]
-            nh = h + d[t]
-            if nh < r:
-                if nh == 0:
+            if d[t] < 0:
+                if h == 1:
                     path.append(nb - b)
                     return True
                 s[b] = t
-                if dfs(nb, nk, r - 1, nh):
+                if tight(nb, nk, h - 1):
+                    path.append(nb - b)
+                    return True
+                s[nb] = t
+        return False
+
+    def dfs(b, kids, r, h):
+        # r: moves left, h <= r - 2. A child is kept when its estimate is at
+        # most q = r - 1 (it has q's parity): below q it has slack, at q none.
+        q = r - 1
+        for nb, d, nk in kids:
+            t = s[nb]
+            nh = h + d[t]
+            if nh < q:
+                s[b] = t
+                if dfs(nb, nk, q, nh):
+                    path.append(nb - b)
+                    return True
+                s[nb] = t
+            elif nh == q:
+                if not nh:
+                    path.append(nb - b)
+                    return True
+                s[b] = t
+                if tight(nb, nk, nh):
                     path.append(nb - b)
                     return True
                 s[nb] = t
         return False
 
     b = s.index(0)
-    bound = h
-    while not dfs(b, N[b][16], bound, h):
-        bound += 2
+    kids = N[b][16]
+    if not tight(b, kids, h):
+        bound = h + 2
+        while not dfs(b, kids, bound, h):
+            bound += 2
     # nb - b is 4, -1, 1 or -4: index " RU DL" for D, L, R, U
     return "".join([" RU DL"[x] for x in reversed(path)])
 
