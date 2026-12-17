@@ -54,34 +54,46 @@ def solve(s, h, N):
                 s[nb] = t
         return False
 
+    def two(b, kids, h):
+        # h + 2 moves left: every move stays within the bound, one that lowers
+        # h keeps this slack, one that raises it leaves none
+        for nb, d, nk in kids:
+            t = s[nb]
+            s[b] = t
+            if d[t] < 0:
+                if two(nb, nk, h - 1):
+                    path.append(nb - b)
+                    return True
+            elif tight(nb, nk, h + 1):
+                path.append(nb - b)
+                return True
+            s[nb] = t
+        return False
+
     def dfs(b, kids, r, h):
-        # r: moves left, h <= r - 2. A child is kept when its estimate is at
-        # most q = r - 1 (it has q's parity): below q it has slack, at q none.
+        # r moves left, h <= r - 4: every move stays within the bound, and
+        # the child keeps slack 4 or more unless its estimate is r - 3
         q = r - 1
+        p = r - 3
         for nb, d, nk in kids:
             t = s[nb]
             nh = h + d[t]
-            if nh < q:
-                s[b] = t
+            s[b] = t
+            if nh < p:
                 if dfs(nb, nk, q, nh):
                     path.append(nb - b)
                     return True
-                s[nb] = t
-            elif nh == q:
-                if not nh:
-                    path.append(nb - b)
-                    return True
-                s[b] = t
-                if tight(nb, nk, nh):
-                    path.append(nb - b)
-                    return True
-                s[nb] = t
+            elif two(nb, nk, nh):
+                path.append(nb - b)
+                return True
+            s[nb] = t
         return False
 
+    # slack (moves left - h) is even: 0 at the first bound, 2 at the next
     b = s.index(0)
     kids = N[b, 16]
-    if not tight(b, kids, h):
-        bound = h + 2
+    if not tight(b, kids, h) and not two(b, kids, h):
+        bound = h + 4
         while not dfs(b, kids, bound, h):
             bound += 2
     # nb - b is 4, -1, 1 or -4: index " RU DL" for D, L, R, U
